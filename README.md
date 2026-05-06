@@ -1,74 +1,55 @@
 # Code Q&A CLI
 
-A command-line tool that lets you ask questions about a TypeScript codebase and get answers with source references — powered by a local LLM.
-
-## What it does
-
-You run it, type a question, and it tells you where in the code the answer is. Everything runs locally.
+Ask a question about a TypeScript codebase, get a straight answer, and see exactly which file and lines it came from.
 
 ```
 Ask a question: What happens when a notification fails?
 
-Answer: When a notification fails, the failed field is set to true on the
-notification object. It is still saved to the list, but without a sentAt
-timestamp. You can retrieve all failed ones using getFailedNotifications().
+Answer: When a notification fails, notification.failed is set to true inside
+the catch block of sendNotification. The notification still gets pushed to
+the list and returned — but without a sentAt timestamp.
 
 Sources:
-  → notifications.ts (lines 38–55)
-  → notifications.ts (lines 68–73)
+  → notifications.ts (lines 29–63)
+  → notifications.ts (lines 96–98)
+  → notifications.ts (lines 10–18)
 ```
+
+The codebase used here is a small TypeScript backend covering reservations, support tickets, pricing, and notifications.
 
 ## Setup
 
-**Requirements:**
-- Node.js 18+
-- [Ollama](https://ollama.com) installed and running
+You need Node.js 18+ and [Ollama](https://ollama.com) installed.
 
-**Install Ollama and pull the model:**
 ```bash
+# start Ollama and pull the model
 ollama serve &
 ollama pull qwen2.5-coder:7b
-```
 
-**Install dependencies:**
-```bash
+# install and build
 npm install
-```
-
-**Build:**
-```bash
 npm run build
 ```
 
-## How to run
+## Running
 
 ```bash
 npm start
 ```
 
-Type your question and press Enter. Type `exit` to quit. You can keep asking follow-up questions in the same session.
+Type your question, press Enter. Keep asking follow-up questions in the same session. Type `exit` to quit.
 
-## Approach
+## How it works
 
-The codebase files are loaded once at startup and split into chunks (one per function, interface, or type). When you ask a question, the tool scores each chunk by how many relevant keywords from your question appear in it, picks the top 3, and sends only those to the LLM as context.
+At startup, each `.ts` file is split into chunks — one per function, interface, or type — with line numbers tracked. When you ask something, each chunk gets a score based on how many of your question's keywords appear in it (with basic stemming, so "fails" also matches "failed"). The top 3 chunks go into the prompt alongside your question, and the LLM answers using only that code.
 
-The LLM then reads the code and answers in plain English. The sources shown at the end are the exact chunks that were used — so you can always verify the answer yourself.
+The sources at the bottom are the exact chunks the LLM saw — you can open the file and verify.
 
-No vector databases, no embeddings. Just keyword matching + a local LLM. Keeps it simple and transparent.
+## Why these choices
 
-## Model
+**qwen2.5-coder:7b** — fine-tuned on code, gives noticeably better answers on TypeScript than a general-purpose model the same size. Runs on GPU (RTX 3060 12GB).
 
-**qwen2.5-coder:7b** via Ollama. Chosen because it's specifically trained on code — it understands function signatures, types, and code structure better than a general-purpose model. Runs fully on GPU (tested on RTX 3060 12GB). Ollama was the obvious choice for local inference — easy to set up and exposes a simple HTTP API.
+**Keyword scoring over embeddings** — transparent and easy to reason about. You can tell exactly why a chunk was picked. Good enough for a focused codebase.
 
-## Limitations
+**No streaming** — simpler implementation, cleaner output for a CLI.
 
-- Keyword matching isn't semantic — if you ask about "booking" but the code says "reservation", it might miss it
-- The chunker is heuristic-based, so very unusual TypeScript patterns might not split cleanly
-- Answers are only as good as the top-3 chunks retrieved — if the relevant code scores low, the answer suffers
-- No persistence between sessions
-
-## Possible improvements
-
-- Use embeddings for smarter retrieval
-- Let the user point it at any codebase folder, not just the built-in one
-- Stream the LLM response token by token instead of waiting for the full answer
