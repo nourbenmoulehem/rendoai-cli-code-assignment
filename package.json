@@ -1,0 +1,19 @@
+{
+  "name": "code-qa-cli",
+  "version": "1.0.0",
+  "description": "CLI tool to ask questions about a TypeScript codebase using a local LLM",
+  "main": "dist/index.js",
+  "scripts": {
+    "build": "tsc",
+    "start": "node dist/index.js",
+    "dev": "ts-node src/index.ts"
+  },
+  "dependencies": {
+    "node-fetch": "^3.3.2"
+  },
+  "devDependencies": {
+    "@types/node": "^22.0.0",
+    "ts-node": "^10.9.2",
+    "typescript": "^5.4.5"
+  }
+}
